@@ -1,0 +1,49 @@
+{
+  "shop": {
+    "name": "Walkies Diner",
+    "phoneE164": "447903156166",
+    "addressLines": ["The Old Tin Works", "Hill Street", "Rochdale", "OL16 1SR"],
+    "basePostcode": "OL16 1SR",
+    "currency": "GBP",
+    "vatInclusive": true
+  },
+  "status": {
+    "manualOverride": null,
+    "openingHours": {
+      "mon": [["08:00", "14:00"]],
+      "tue": [["08:00", "14:00"]],
+      "wed": [["08:00", "14:00"]],
+      "thu": [["08:00", "14:00"]],
+      "fri": [["08:00", "14:00"]],
+      "sat": [["09:00", "13:00"]],
+      "sun": []
+    }
+  },
+  "minOrderPence": 500,
+  "payments": {
+    "stripeEnabled": true,
+    "cashEnabled": true
+  },
+  "delivery": {
+    "enabled": true,
+    "minOrderPence": 1000,
+    "feeFlatPence": 250,
+    "maxDistanceMiles": 3,
+    "allowedPostcodePrefixes": ["OL16", "OL11", "OL12"]
+  },
+  "collection": {
+    "enabled": true,
+    "leadTimeMinutes": 15
+  },
+  "notifications": {
+    "whatsappStaffNumberE164": "447903156166",
+    "emailTo": ""
+  },
+  "branding": {
+    "primary": "#F26A00",
+    "accent": "#0E1E33",
+    "accentDark": "#132947",
+    "cream": "#FFF4E1",
+    "paper": "#FFF9EF"
+  }
+}
