@@ -68,6 +68,7 @@
   grid-template-columns: repeat(4, 1fr);
   gap: 6px;
   padding: 4px 16px 12px;
+  overflow-y: scroll;
 }
 .step {
   background: rgba(255,255,255,.08);

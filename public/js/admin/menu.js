@@ -56,12 +56,26 @@ export async function initMenu() {
     e.target.value = '';
   };
 
+  // Filter bar
+  const filterBar = document.createElement('div');
+  filterBar.className = 'menu-filter-bar';
+  filterBar.innerHTML = `
+    <input id="menuSearch" type="search" placeholder="Search items…" autocomplete="off" />
+    <button class="btn btn-sm" id="menuSearchClear" hidden>Clear</button>
+    <button class="btn btn-sm btn-primary" id="menuEnableAll" hidden>Enable all</button>
+    <button class="btn btn-sm btn-ghost" id="menuDisableAll" hidden style="color:var(--bad)">Disable all</button>
+  `;
+  host.appendChild(filterBar);
+
   const wrap = document.createElement('div');
   wrap.className = 'menu-grid';
+
+  const catCards = [];
 
   for (const cat of categories) {
     const catCard = document.createElement('div');
     catCard.className = 'menu-cat-card';
+    catCards.push(catCard);
 
     catCard.innerHTML = `
       <div class="menu-cat-head">
@@ -179,7 +193,7 @@ export async function initMenu() {
     row.className = 'extra-row';
     row.innerHTML = `
       <input class="ex-name" value="${escape(e.name)}" />
-      <input type="number" class="ex-price" value="${(e.price_pence / 100).toFixed(2)}" step="0.01" />
+      <input type="number" class="ex-price" value="${(e.price_pence / 100).toFixed(2)}" step="0.01" style="width:80px" />
       <select class="ex-applies">
         ${['butty', 'drink', 'snack', 'loaded', 'misc', 'any'].map((t) => `<option value="${t}" ${t === e.applies_to_item_type ? 'selected' : ''}>${t}</option>`).join('')}
       </select>
@@ -195,7 +209,7 @@ export async function initMenu() {
   addEx.className = 'add-row';
   addEx.innerHTML = `
     <input id="newExName" placeholder="New extra" />
-    <input type="number" id="newExPrice" placeholder="0.00" step="0.01" />
+    <input type="number" id="newExPrice" placeholder="0.00" step="0.01" style="width:80px" />
     <select id="newExApplies">
       ${['butty', 'drink', 'snack', 'loaded', 'misc', 'any'].map((t) => `<option value="${t}">${t}</option>`).join('')}
     </select>
@@ -238,4 +252,62 @@ export async function initMenu() {
 
   wrap.appendChild(extrasCard);
   host.appendChild(wrap);
+
+  // Filter logic
+  const searchInput = document.getElementById('menuSearch');
+  const clearBtn    = document.getElementById('menuSearchClear');
+  const enableBtn   = document.getElementById('menuEnableAll');
+  const disableBtn  = document.getElementById('menuDisableAll');
+
+  function applyFilter() {
+    const q = searchInput.value.trim().toLowerCase();
+    const active = q.length > 0;
+    clearBtn.hidden   = !active;
+    enableBtn.hidden  = !active;
+    disableBtn.hidden = !active;
+
+    for (const card of catCards) {
+      const rows = card.querySelectorAll('.menu-items-row');
+      let anyVisible = false;
+      for (const row of rows) {
+        const match = !active || row.querySelector('.name-input').value.toLowerCase().includes(q);
+        row.hidden = !match;
+        if (match) anyVisible = true;
+      }
+      card.hidden = active && !anyVisible;
+    }
+
+    // Filter extras rows too
+    let anyExtraVisible = false;
+    for (const row of extrasCard.querySelectorAll('.extra-row')) {
+      const match = !active || row.querySelector('.ex-name').value.toLowerCase().includes(q);
+      row.hidden = !match;
+      if (match) anyExtraVisible = true;
+    }
+    extrasCard.hidden = active && !anyExtraVisible;
+  }
+
+  async function setAllVisible(activeVal) {
+    const rows = [...wrap.querySelectorAll('.menu-items-row')].filter(r => !r.hidden);
+    rows.forEach(r => { r.querySelector('.active-input').checked = activeVal; });
+    try {
+      await Promise.all(rows.map(row => {
+        const id = row.querySelector('[data-act="save-item"]').dataset.id;
+        return api.updateItem(id, {
+          name:        row.querySelector('.name-input').value.trim(),
+          price_pence: Math.round(Number(row.querySelector('.price-input').value) * 100),
+          item_type:   row.querySelector('.type-input').value,
+          active:      activeVal ? 1 : 0,
+        });
+      }));
+      toast(`${activeVal ? 'Enabled' : 'Disabled'} ${rows.length} item${rows.length !== 1 ? 's' : ''}`, 'ok');
+    } catch (err) {
+      toast(err.detail?.error || err.message, 'bad');
+    }
+  }
+
+  searchInput.addEventListener('input', applyFilter);
+  clearBtn.addEventListener('click', () => { searchInput.value = ''; applyFilter(); searchInput.focus(); });
+  enableBtn.addEventListener('click',  () => setAllVisible(true));
+  disableBtn.addEventListener('click', () => setAllVisible(false));
 }
