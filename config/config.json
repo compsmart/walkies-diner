@@ -76,7 +76,15 @@
   },
   "notifications": {
     "whatsappStaffNumberE164": "447814401867",
-    "emailTo": ""
+    "emailTo": "",
+    "pushMessages": {
+      "confirmed": "We've confirmed your order — it'll be ready soon!",
+      "preparing": "Your order is being prepared now.",
+      "ready_collection": "Your order is ready for collection!",
+      "ready_delivery": "Your order is out for delivery!",
+      "completed": "All done — thanks for ordering from Walkies Diner!",
+      "cancelled": "Your order has been cancelled. Please call us if you have any questions."
+    }
   },
   "branding": {
     "primary": "#F26A00",

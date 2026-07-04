@@ -12,6 +12,7 @@ import stripeRoutes, { rawWebhookHandler } from './routes/stripe.js';
 import postcodeRoutes from './routes/postcode.js';
 import adminRoutes from './routes/admin.js';
 import customerAuthRoutes from './routes/customerAuth.js';
+import pushRoutes from './routes/push.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.resolve(__dirname, '..', 'public');
@@ -46,6 +47,7 @@ app.use('/api/stripe', stripeRoutes);
 app.use('/api/postcode', postcodeRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/auth', customerAuthRoutes);
+app.use('/api/push', pushRoutes);
 
 // Static assets — no cache in dev so frontend changes pick up immediately
 const staticMaxAge = process.env.NODE_ENV === 'production' ? '1h' : 0;

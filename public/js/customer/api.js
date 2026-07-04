@@ -30,5 +30,9 @@ export const api = {
   changePassword: (body) => req('/api/auth/change-password', { method: 'POST', body: JSON.stringify(body) }),
   forgotPassword: (email) => req('/api/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email }) }),
   resetPassword: (body) => req('/api/auth/reset-password', { method: 'POST', body: JSON.stringify(body) }),
-  myOrders: () => req('/api/auth/my-orders')
+  myOrders: () => req('/api/auth/my-orders'),
+
+  // Push notifications
+  vapidKey: () => req('/api/push/vapid-public-key'),
+  pushSubscribe: (ref, sub) => req('/api/push/subscribe', { method: 'POST', body: JSON.stringify({ ref, subscription: sub }) }),
 };

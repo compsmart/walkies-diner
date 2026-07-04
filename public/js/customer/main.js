@@ -187,6 +187,37 @@ function initTrackingIfNeeded() {
   document.getElementById('trackRef').textContent = ref;
   spawnConfetti();
   pollOrder(ref);
+  subscribePush(ref);
+}
+
+async function subscribePush(ref) {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) return;
+  try {
+    const reg = await navigator.serviceWorker.register('/sw.js');
+    const existing = await reg.pushManager.getSubscription();
+    if (existing) { postSubscription(ref, existing); return; }
+
+    const { key } = await api.vapidKey();
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') return;
+
+    const sub = await reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(key),
+    });
+    postSubscription(ref, sub);
+  } catch {}
+}
+
+function postSubscription(ref, sub) {
+  api.pushSubscribe(ref, sub.toJSON()).catch(() => {});
+}
+
+function urlBase64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - base64String.length % 4) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const raw = atob(base64);
+  return Uint8Array.from([...raw].map((c) => c.charCodeAt(0)));
 }
 
 function spawnConfetti() {

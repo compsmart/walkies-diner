@@ -82,6 +82,22 @@ export async function initConfig() {
     </div>
 
     <div class="config-group">
+      <h4>Customer push notification messages</h4>
+      <p style="font-size:13px;color:var(--muted);margin:0 0 10px">Sent to customers when their order status changes. Leave blank to send no notification for that status.</p>
+      ${[
+        ['confirmed',        'Order confirmed'],
+        ['preparing',        'Order being prepared'],
+        ['ready_collection', 'Ready for collection'],
+        ['ready_delivery',   'Out for delivery'],
+        ['completed',        'Order completed'],
+        ['cancelled',        'Order cancelled'],
+      ].map(([key, label]) => `
+        <label style="display:block;margin-bottom:8px">${label}
+          <input type="text" class="push-msg" data-key="${key}" value="${escape(cfg.notifications?.pushMessages?.[key] || '')}" />
+        </label>`).join('')}
+    </div>
+
+    <div class="config-group">
       <h4>Shop info</h4>
       <div class="config-row">
         <label>Shop name <input type="text" id="shopName" value="${cfg.shop.name}" /></label>
@@ -121,6 +137,12 @@ export async function initConfig() {
 
     next.notifications.whatsappStaffNumberE164 = form.querySelector('#notWa').value.trim();
     next.notifications.emailTo = form.querySelector('#notEmail').value.trim();
+
+    next.notifications.pushMessages = {};
+    form.querySelectorAll('.push-msg').forEach((el) => {
+      const v = el.value.trim();
+      if (v) next.notifications.pushMessages[el.dataset.key] = v;
+    });
 
     next.shop.name = form.querySelector('#shopName').value.trim();
     next.shop.phoneE164 = form.querySelector('#shopPhone').value.trim();

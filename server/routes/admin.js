@@ -6,6 +6,7 @@ import { loginLimiter } from '../middleware/rateLimit.js';
 import { getConfig, saveConfig, loadConfig, isShopOpenNow } from '../config.js';
 import { buildOrderSummary, whatsAppLink } from '../services/whatsappService.js';
 import { getOrderById } from '../services/orderService.js';
+import { notifyOrderStatus } from '../services/pushService.js';
 
 const router = Router();
 
@@ -288,6 +289,8 @@ router.patch('/orders/:id/status', (req, res) => {
   const next = req.body?.status;
   if (!allowed.includes(next)) return res.status(400).json({ error: 'invalid_status' });
   db.prepare('UPDATE orders SET status = ? WHERE id = ?').run(next, req.params.id);
+  const order = db.prepare('SELECT reference, service_type FROM orders WHERE id = ?').get(req.params.id);
+  if (order) notifyOrderStatus(order.reference, next, order.service_type).catch(() => {});
   res.json({ ok: true });
 });
 
