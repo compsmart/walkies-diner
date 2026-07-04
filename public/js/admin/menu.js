@@ -12,6 +12,50 @@ export async function initMenu() {
   const [categories, items, extras] = await Promise.all([api.categories(), api.items(), api.extras()]);
 
   host.innerHTML = '';
+
+  // CSV toolbar
+  const toolbar = document.createElement('div');
+  toolbar.className = 'csv-toolbar';
+  toolbar.innerHTML = `
+    <div class="csv-toolbar-group">
+      <a class="btn btn-sm" href="/api/admin/menu/export-csv" download="walkies-menu.csv">Export CSV</a>
+      <label class="btn btn-sm csv-import-label">
+        Import CSV
+        <input type="file" id="csvFileInput" accept=".csv,text/csv" style="display:none" />
+      </label>
+    </div>
+    <div class="csv-result" id="csvResult" hidden></div>
+  `;
+  host.appendChild(toolbar);
+
+  document.getElementById('csvFileInput').onchange = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const resultEl = document.getElementById('csvResult');
+    resultEl.hidden = true;
+    try {
+      const text = await file.text();
+      const r = await api.importMenuCsv(text);
+      const parts = [];
+      if (r.created.items)      parts.push(`${r.created.items} item${r.created.items !== 1 ? 's' : ''} added`);
+      if (r.updated.items)      parts.push(`${r.updated.items} item${r.updated.items !== 1 ? 's' : ''} updated`);
+      if (r.created.extras)     parts.push(`${r.created.extras} extra${r.created.extras !== 1 ? 's' : ''} added`);
+      if (r.updated.extras)     parts.push(`${r.updated.extras} extra${r.updated.extras !== 1 ? 's' : ''} updated`);
+      if (r.created.categories) parts.push(`${r.created.categories} categor${r.created.categories !== 1 ? 'ies' : 'y'} created`);
+      let msg = parts.length ? parts.join(', ') + '.' : 'No changes.';
+      if (r.errors?.length) msg += ' Warnings: ' + r.errors.join('; ');
+      resultEl.textContent = msg;
+      resultEl.className = 'csv-result csv-result-ok';
+      resultEl.hidden = false;
+      initMenu();
+    } catch (err) {
+      resultEl.textContent = 'Import failed: ' + (err.detail?.error || err.message);
+      resultEl.className = 'csv-result csv-result-err';
+      resultEl.hidden = false;
+    }
+    e.target.value = '';
+  };
+
   const wrap = document.createElement('div');
   wrap.className = 'menu-grid';
 

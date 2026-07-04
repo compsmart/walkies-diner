@@ -54,7 +54,7 @@
       "sun": []
     }
   },
-  "minOrderPence": 500,
+  "minOrderPence": 0,
   "payments": {
     "stripeEnabled": true,
     "cashEnabled": true

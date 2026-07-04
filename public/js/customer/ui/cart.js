@@ -14,10 +14,13 @@ function lineMods(li) {
   return bits.join(' · ');
 }
 
+const NON_ORDER_SCREENS = ['login', 'signup', 'account', 'track'];
+
 export function renderCartBar() {
   const bar = document.getElementById('cartBar');
   const count = cartCount();
-  bar.hidden = count === 0;
+  const step = getState().step;
+  bar.hidden = count === 0 || NON_ORDER_SCREENS.includes(step);
   document.getElementById('cartCount').textContent = String(count);
   document.getElementById('cartTotal').textContent = pence(cartTotals().total);
 

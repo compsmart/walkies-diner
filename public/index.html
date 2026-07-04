@@ -20,8 +20,8 @@
         <div class="brand">
           <img class="brand-logo" src="/images/logo-inline.png" alt="Walkies Diner" />
         </div>
-        <div class="shop-pill" id="shopPill" aria-live="polite">
-          <span class="dot"></span><span class="label">Loading</span>
+        <div class="header-auth" id="headerAuth">
+          <button class="btn header-login-btn" id="btnLogin" type="button">Login</button>
         </div>
       </div>
       <nav class="steps" id="steps" aria-label="Order steps">
@@ -34,8 +34,8 @@
 
     <main class="app-main">
       <section id="screen-menu" class="screen active" aria-labelledby="menu-heading">
-        <div id="closedBanner" class="banner banner-warn" hidden>
-          <strong>We're closed right now.</strong> You can browse the menu and come back later.
+        <div id="closedBanner" class="banner banner-closed" hidden>
+          <strong>We are closed for the day.</strong>
         </div>
         <h1 id="menu-heading" class="screen-title">Choose your food</h1>
         <div class="category-tabs" id="categoryTabs" role="tablist"></div>
@@ -55,6 +55,17 @@
             <span>Mobile</span>
             <input id="fPhone" type="tel" autocomplete="tel" inputmode="tel" placeholder="07…" />
           </label>
+          <label class="field" id="emailField">
+            <span>Email <span class="field-optional">(optional)</span></span>
+            <input id="fEmail" type="email" autocomplete="email" placeholder="your@email.com" />
+          </label>
+          <div class="field" id="accountChoice">
+            <span>Order as</span>
+            <div class="chip-group" role="radiogroup" id="accountModeGroup">
+              <button class="chip" data-val="guest" role="radio" aria-checked="true">Guest</button>
+              <button class="chip" data-val="account" role="radio" aria-checked="false">Create account</button>
+            </div>
+          </div>
           <div class="field">
             <span>Service</span>
             <div class="chip-group" role="radiogroup" id="serviceGroup">
@@ -120,6 +131,111 @@
         <button class="btn btn-primary btn-block btn-lg" id="btnPlace">Place order</button>
       </section>
 
+      <!-- Login screen -->
+      <section id="screen-login" class="screen auth-screen" aria-labelledby="login-heading">
+        <div id="loginView">
+          <h1 id="login-heading" class="screen-title">Login</h1>
+          <div class="card">
+            <div class="auth-success" id="loginSuccessMsg" hidden></div>
+            <form id="loginForm" novalidate>
+              <label class="field">
+                <span>Email address</span>
+                <input id="lgEmail" type="email" autocomplete="email" placeholder="your@email.com" required />
+              </label>
+              <label class="field">
+                <span>Password</span>
+                <input id="lgPassword" type="password" autocomplete="current-password" required />
+              </label>
+              <div class="auth-error" id="loginError" hidden></div>
+              <button class="btn btn-primary btn-block" type="submit">Log in</button>
+            </form>
+            <div class="auth-links">
+              <a href="#" id="forgotLink">Forgot password?</a>
+              &middot;
+              <a href="#" id="loginSignupLink">Create an account</a>
+            </div>
+          </div>
+        </div>
+
+        <div id="forgotView" hidden>
+          <h1 class="screen-title">Reset password</h1>
+          <div class="card">
+            <p class="auth-hint">Enter your email and we'll send a reset link.</p>
+            <form id="forgotForm" novalidate>
+              <label class="field">
+                <span>Email address</span>
+                <input id="fgEmail" type="email" autocomplete="email" placeholder="your@email.com" required />
+              </label>
+              <div class="auth-success" id="forgotMsg" hidden></div>
+              <button class="btn btn-primary btn-block" type="submit">Send reset link</button>
+            </form>
+            <div class="auth-links"><a href="#" id="backToLogin">Back to login</a></div>
+          </div>
+        </div>
+
+        <div id="resetView" hidden>
+          <h1 class="screen-title">Set new password</h1>
+          <div class="card">
+            <form id="resetForm" novalidate>
+              <label class="field">
+                <span>New password</span>
+                <input id="rpNew" type="password" autocomplete="new-password" placeholder="At least 8 characters" required />
+              </label>
+              <label class="field">
+                <span>Confirm new password</span>
+                <input id="rpConfirm" type="password" autocomplete="new-password" required />
+              </label>
+              <div class="auth-error" id="resetError" hidden></div>
+              <button class="btn btn-primary btn-block" type="submit">Set password</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Sign-up screen -->
+      <section id="screen-signup" class="screen auth-screen" aria-labelledby="signup-heading">
+        <h1 id="signup-heading" class="screen-title">Create account</h1>
+        <div class="card">
+          <p class="auth-hint">Save your details for faster ordering next time.</p>
+          <form id="signupForm" novalidate>
+            <label class="field">
+              <span>Full name</span>
+              <input id="suName" type="text" autocomplete="name" placeholder="Your name" />
+            </label>
+            <label class="field">
+              <span>Mobile number</span>
+              <input id="suPhone" type="tel" autocomplete="tel" placeholder="07…" />
+            </label>
+            <label class="field">
+              <span>Email address</span>
+              <input id="suEmail" type="email" autocomplete="email" placeholder="your@email.com" required />
+            </label>
+            <label class="field">
+              <span>Password</span>
+              <input id="suPassword" type="password" autocomplete="new-password" placeholder="At least 8 characters" required />
+            </label>
+            <label class="field">
+              <span>Confirm password</span>
+              <input id="suConfirm" type="password" autocomplete="new-password" required />
+            </label>
+            <div class="auth-error" id="signupError" hidden></div>
+            <button class="btn btn-primary btn-block" type="submit">Create account &amp; continue</button>
+          </form>
+          <div class="auth-links">
+            Already have an account? <a href="#" id="signupLoginLink">Log in</a>
+          </div>
+        </div>
+      </section>
+
+      <!-- Account / order history screen -->
+      <section id="screen-account" class="screen" aria-labelledby="account-heading">
+        <div class="account-header">
+          <button class="btn btn-ghost btn-sm" id="btnAccountBack" type="button">&#8592; Back</button>
+          <h1 id="account-heading" class="screen-title">My orders</h1>
+        </div>
+        <div id="accountOrders"></div>
+      </section>
+
       <section id="screen-track" class="screen" aria-labelledby="track-heading">
         <div class="track">
           <div class="track-confetti" id="trackConfetti" aria-hidden="true"></div>
@@ -164,6 +280,32 @@
       <div class="sheet-inner" id="itemSheetInner"></div>
     </aside>
     <div class="sheet-backdrop" id="sheetBackdrop" hidden></div>
+
+    <!-- Change password modal -->
+    <div class="modal-backdrop" id="changePwModal" hidden>
+      <div class="modal-card">
+        <div class="modal-head">
+          <h2>Change password</h2>
+          <button class="modal-close" id="changePwClose" type="button" aria-label="Close">&times;</button>
+        </div>
+        <form id="changePwForm" novalidate>
+          <label class="field">
+            <span>Current password</span>
+            <input id="cpOld" type="password" autocomplete="current-password" required />
+          </label>
+          <label class="field">
+            <span>New password</span>
+            <input id="cpNew" type="password" autocomplete="new-password" placeholder="At least 8 characters" required />
+          </label>
+          <label class="field">
+            <span>Confirm new password</span>
+            <input id="cpConfirm" type="password" autocomplete="new-password" required />
+          </label>
+          <div class="auth-error" id="cpError" hidden></div>
+          <button class="btn btn-primary btn-block" type="submit">Update password</button>
+        </form>
+      </div>
+    </div>
 
     <div class="toasts" id="toasts" aria-live="polite"></div>
   </div>

@@ -13,6 +13,7 @@ const orderSchema = z.object({
   slotTime: z.string().max(50).optional().nullable(),
   notes: z.string().max(500).optional().nullable(),
   allergyNotes: z.string().max(500).optional().nullable(),
+  customerEmail: z.string().email().max(120).optional().nullable(),
   paymentMethod: z.enum(['card', 'cash']),
   address: z.object({
     line1: z.string().max(120),
@@ -39,8 +40,12 @@ router.post('/', async (req, res, next) => {
     if (input.serviceType === 'delivery' && !input.address) {
       return res.status(400).json({ error: 'address_required' });
     }
+    const userId = req.session?.userId || null;
+    const customerEmail = userId
+      ? db.prepare('SELECT email FROM users WHERE id = ?').get(userId)?.email
+      : (input.customerEmail || null);
     const priced = priceOrder(input);
-    const order = createOrder(input, priced);
+    const order = createOrder(input, priced, userId, customerEmail);
 
     if (input.paymentMethod === 'card') {
       const session = await createCheckoutSession(order);

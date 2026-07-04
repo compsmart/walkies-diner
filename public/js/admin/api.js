@@ -47,5 +47,19 @@ export const api = {
   setOrderStatus: (id, status) => req(`/api/admin/orders/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
   whatsapp: (id) => req(`/api/admin/orders/${id}/whatsapp`),
 
-  payments: () => req('/api/admin/payments')
+  payments: () => req('/api/admin/payments'),
+
+  users: () => req('/api/admin/users'),
+  user: (id) => req(`/api/admin/users/${id}`),
+
+  importMenuCsv: (csvText) => fetch('/api/admin/menu/import-csv', {
+    method: 'POST',
+    headers: { 'content-type': 'text/csv' },
+    credentials: 'same-origin',
+    body: csvText
+  }).then(async r => {
+    const j = await r.json();
+    if (!r.ok) throw Object.assign(new Error(j.error || 'import_failed'), { detail: j });
+    return j;
+  })
 };

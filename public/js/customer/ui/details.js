@@ -3,13 +3,44 @@ import { renderAddress, refreshAddressVisibility } from './address.js';
 
 const DAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 
+export function prefillDetailsFromUser() {
+  const { user } = getState();
+  if (!user) return;
+  const nameEl = document.getElementById('fName');
+  const phoneEl = document.getElementById('fPhone');
+  const emailEl = document.getElementById('fEmail');
+  if (nameEl && !nameEl.value && user.name) { nameEl.value = user.name; update((s) => { s.customer.name = user.name; }); }
+  if (phoneEl && !phoneEl.value && user.phone) { phoneEl.value = user.phone; update((s) => { s.customer.phone = user.phone; }); }
+  if (emailEl && !emailEl.value && user.email) { emailEl.value = user.email; update((s) => { s.customer.email = user.email; }); }
+  // Hide account-choice chip group when already logged in
+  const ac = document.getElementById('accountChoice');
+  if (ac) ac.hidden = true;
+}
+
 export function bindDetails() {
   const set = (k) => (e) => update((s) => { s.customer[k] = e.target.value; });
 
   document.getElementById('fName').oninput = set('name');
   document.getElementById('fPhone').oninput = set('phone');
+  document.getElementById('fEmail').oninput = set('email');
   document.getElementById('fNotes').oninput = set('notes');
   document.getElementById('fAllergy').oninput = set('allergyNotes');
+
+  // Guest vs account choice
+  document.querySelectorAll('#accountModeGroup .chip').forEach((chip) => {
+    chip.onclick = () => {
+      document.querySelectorAll('#accountModeGroup .chip').forEach((c) => {
+        c.setAttribute('aria-checked', 'false');
+        c.classList.remove('active');
+      });
+      chip.setAttribute('aria-checked', 'true');
+      chip.classList.add('active');
+      update((s) => { s.customer.accountMode = chip.dataset.val; });
+    };
+  });
+  const acctDef = document.querySelector('#accountModeGroup .chip[data-val="guest"]');
+  acctDef?.classList.add('active');
+  acctDef?.setAttribute('aria-checked', 'true');
 
   document.querySelectorAll('#serviceGroup .chip').forEach((chip) => {
     chip.onclick = () => {
@@ -128,6 +159,9 @@ export function validateDetails() {
   const s = getState();
   if ((s.customer.name || '').trim().length < 2) return 'Please enter your name';
   if ((s.customer.phone || '').replace(/\D/g, '').length < 10) return 'Please enter a valid phone number';
+  if (s.customer.accountMode === 'account' && !s.user) {
+    if (!(s.customer.email || '').includes('@')) return 'Please enter a valid email address';
+  }
 
   if (s.customer.slotMode === 'set') {
     const check = checkTimeAgainstHours(s.customer.slotTime, s.menu?.config?.openingHours);

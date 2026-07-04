@@ -97,7 +97,7 @@ export function effectiveMinOrderPence(cfg, serviceType) {
   return Math.max(general, deliveryMin);
 }
 
-export function createOrder(input, priced) {
+export function createOrder(input, priced, userId = null, customerEmail = null) {
   const cfg = getConfig();
   if (!isShopOpenNow(cfg)) throw Object.assign(new Error('shop_closed'), { status: 409 });
 
@@ -117,8 +117,8 @@ export function createOrder(input, priced) {
     INSERT INTO orders (
       reference, status, service_type, customer_name, phone, address_json, postcode,
       slot_time, notes, allergy_notes, subtotal_pence, delivery_fee_pence, total_pence,
-      payment_method, payment_status
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      payment_method, payment_status, user_id, customer_email
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   const insertItem = db.prepare(`
     INSERT INTO order_items (order_id, item_id, name_snapshot, price_snapshot_pence, qty, modifiers_json)
@@ -141,7 +141,9 @@ export function createOrder(input, priced) {
       priced.deliveryFee,
       priced.total,
       paymentMethod,
-      paymentStatus
+      paymentStatus,
+      userId,
+      customerEmail
     );
     const id = res.lastInsertRowid;
     for (const it of priced.priced) {

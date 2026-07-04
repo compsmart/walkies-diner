@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import express, { Router } from 'express';
 import { z } from 'zod';
 import { db } from '../db.js';
 import { verifyLogin, requireAdmin } from '../auth.js';
@@ -146,15 +146,136 @@ router.delete('/extras/:id', (req, res) => {
   res.json({ ok: true });
 });
 
+// --- Menu CSV export / import ---
+
+function csvEsc(v) {
+  const s = String(v ?? '');
+  return (s.includes(',') || s.includes('"') || s.includes('\n')) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+function csvRow(...cols) { return cols.map(csvEsc).join(','); }
+
+function parseCSV(text) {
+  const rows = []; let row = [], cell = '', inQ = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (inQ) {
+      if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; }
+      else if (c === '"') { inQ = false; }
+      else { cell += c; }
+    } else if (c === '"') { inQ = true; }
+    else if (c === ',') { row.push(cell); cell = ''; }
+    else if (c === '\r' || c === '\n') {
+      if (c === '\r' && text[i + 1] === '\n') i++;
+      row.push(cell); cell = '';
+      if (row.some(Boolean)) rows.push(row);
+      row = [];
+    } else { cell += c; }
+  }
+  if (cell !== '' || row.length) { row.push(cell); if (row.some(Boolean)) rows.push(row); }
+  return rows;
+}
+
+router.get('/menu/export-csv', requireAdmin, (_req, res) => {
+  const categories = db.prepare('SELECT * FROM categories ORDER BY sort_order, id').all();
+  const items      = db.prepare('SELECT * FROM items ORDER BY category_id, sort_order, id').all();
+  const extras     = db.prepare('SELECT * FROM extras ORDER BY id').all();
+  const catMap = Object.fromEntries(categories.map(c => [c.id, c.name]));
+
+  const header    = csvRow('type', 'id', 'category', 'name', 'description', 'price_gbp', 'item_type', 'applies_to', 'active');
+  const itemRows  = items.map(i  => csvRow('item',  i.id, catMap[i.category_id] ?? '', i.name, i.description ?? '', (i.price_pence / 100).toFixed(2), i.item_type,              '',                     i.active ? 'yes' : 'no'));
+  const extraRows = extras.map(e => csvRow('extra', e.id, '',                          e.name, '',                  (e.price_pence / 100).toFixed(2), '',           e.applies_to_item_type, e.active ? 'yes' : 'no'));
+
+  res.setHeader('Content-Type', 'text/csv');
+  res.setHeader('Content-Disposition', 'attachment; filename="walkies-menu.csv"');
+  res.send([header, ...itemRows, ...extraRows].join('\r\n'));
+});
+
+router.post('/menu/import-csv', requireAdmin, (req, res, next) => {
+  // express.text() is applied inline so it only parses text/csv here
+  express.text({ type: 'text/csv', limit: '500kb' })(req, res, (err) => {
+    if (err) return next(err);
+
+    const rows = parseCSV(req.body || '');
+    if (rows.length < 2) return res.status(400).json({ error: 'CSV is empty or has no data rows' });
+
+    const headers = rows[0].map(h => h.toLowerCase().trim());
+    const col = (row, name) => (row[headers.indexOf(name)] ?? '').trim();
+
+    const created = { items: 0, extras: 0, categories: 0 };
+    const updated = { items: 0, extras: 0 };
+    const errors = [];
+
+    db.exec('BEGIN');
+    try {
+      for (let i = 1; i < rows.length; i++) {
+        const row = rows[i];
+        if (!row.some(Boolean)) continue;
+
+        const type     = col(row, 'type').toLowerCase();
+        const id       = parseInt(col(row, 'id'), 10) || null;
+        const name     = col(row, 'name');
+        const active   = col(row, 'active').toLowerCase() === 'no' ? 0 : 1;
+        const priceGbp = parseFloat(col(row, 'price_gbp'));
+
+        if (!name) { errors.push(`Row ${i + 1}: name is required`); continue; }
+        if (isNaN(priceGbp) || priceGbp < 0) { errors.push(`Row ${i + 1}: invalid price "${col(row, 'price_gbp')}"`); continue; }
+        const price_pence = Math.round(priceGbp * 100);
+
+        if (type === 'item') {
+          const catName   = col(row, 'category');
+          const item_type = col(row, 'item_type') || 'misc';
+          const desc      = col(row, 'description') || null;
+          if (!catName) { errors.push(`Row ${i + 1}: category is required for items`); continue; }
+
+          let cat = db.prepare('SELECT id FROM categories WHERE name = ? COLLATE NOCASE').get(catName);
+          if (!cat) {
+            const r = db.prepare('INSERT INTO categories (name, sort_order) VALUES (?, 0)').run(catName);
+            cat = { id: r.lastInsertRowid };
+            created.categories++;
+          }
+          if (id && db.prepare('SELECT id FROM items WHERE id = ?').get(id)) {
+            db.prepare('UPDATE items SET category_id=?,name=?,description=?,price_pence=?,item_type=?,active=? WHERE id=?').run(cat.id, name, desc, price_pence, item_type, active, id);
+            updated.items++;
+          } else {
+            db.prepare('INSERT INTO items (category_id,name,description,price_pence,item_type,active) VALUES (?,?,?,?,?,?)').run(cat.id, name, desc, price_pence, item_type, active);
+            created.items++;
+          }
+        } else if (type === 'extra') {
+          const applies_to = col(row, 'applies_to') || 'any';
+          if (id && db.prepare('SELECT id FROM extras WHERE id = ?').get(id)) {
+            db.prepare('UPDATE extras SET name=?,price_pence=?,applies_to_item_type=?,active=? WHERE id=?').run(name, price_pence, applies_to, active, id);
+            updated.extras++;
+          } else {
+            db.prepare('INSERT INTO extras (name,price_pence,applies_to_item_type,active) VALUES (?,?,?,?)').run(name, price_pence, applies_to, active);
+            created.extras++;
+          }
+        }
+      }
+      db.exec('COMMIT');
+    } catch (e) {
+      db.exec('ROLLBACK');
+      return next(e);
+    }
+
+    res.json({ ok: true, created, updated, errors: errors.length ? errors : undefined });
+  });
+});
+
 // --- Orders ---
 router.get('/orders', (req, res) => {
   const { status, from, to } = req.query;
   const where = [];
   const params = [];
-  if (status) { where.push('status = ?'); params.push(status); }
-  if (from) { where.push('created_at >= ?'); params.push(from); }
-  if (to) { where.push('created_at <= ?'); params.push(to); }
-  const sql = `SELECT * FROM orders ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY created_at DESC LIMIT 500`;
+  if (status) { where.push('o.status = ?'); params.push(status); }
+  if (from) { where.push('o.created_at >= ?'); params.push(from); }
+  if (to) { where.push('o.created_at <= ?'); params.push(to); }
+  const sql = `
+    SELECT o.*, u.name AS user_name, u.email AS user_email
+    FROM orders o
+    LEFT JOIN users u ON o.user_id = u.id
+    ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
+    ORDER BY o.created_at DESC LIMIT 500
+  `;
   const orders = db.prepare(sql).all(...params);
   for (const o of orders) {
     o.items = db.prepare('SELECT * FROM order_items WHERE order_id = ?').all(o.id);
@@ -180,6 +301,33 @@ router.get('/orders/:id/whatsapp', (req, res) => {
 // --- Payments ---
 router.get('/payments', (_req, res) => {
   res.json(db.prepare('SELECT * FROM payments ORDER BY created_at DESC LIMIT 500').all());
+});
+
+// --- Users ---
+router.get('/users', (_req, res) => {
+  const users = db.prepare(`
+    SELECT u.id, u.email, u.name, u.phone, u.created_at,
+           COUNT(o.id) AS order_count,
+           SUM(o.total_pence) AS total_spend_pence
+    FROM users u
+    LEFT JOIN orders o ON o.user_id = u.id
+    GROUP BY u.id
+    ORDER BY u.created_at DESC
+  `).all();
+  res.json(users);
+});
+
+router.get('/users/:id', (req, res) => {
+  const user = db.prepare('SELECT id, email, name, phone, created_at FROM users WHERE id = ?').get(req.params.id);
+  if (!user) return res.status(404).json({ error: 'not_found' });
+  const orders = db.prepare(`
+    SELECT id, reference, status, service_type, slot_time, total_pence, payment_method, payment_status, created_at
+    FROM orders WHERE user_id = ? ORDER BY created_at DESC LIMIT 100
+  `).all(req.params.id);
+  for (const o of orders) {
+    o.items = db.prepare('SELECT * FROM order_items WHERE order_id = ?').all(o.id);
+  }
+  res.json({ ...user, orders });
 });
 
 export default router;

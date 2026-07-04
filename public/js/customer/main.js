@@ -4,43 +4,51 @@ import { renderShopStatus } from './ui/shopStatus.js';
 import { renderMenu } from './ui/menu.js';
 import { renderMenuSkeletons } from './ui/loader.js';
 import { renderCartBar, renderDrawer, bindCart, openDrawer, closeDrawer } from './ui/cart.js';
-import { bindDetails, validateDetails } from './ui/details.js';
+import { bindDetails, validateDetails, prefillDetailsFromUser } from './ui/details.js';
 import { renderPayment } from './ui/payment.js';
 import { renderSummary } from './ui/summary.js';
 import { toast } from './ui/toast.js';
+import { initAuthUI, setPostSignupCallback } from './ui/authModal.js';
 
-const SCREENS = ['menu', 'details', 'payment', 'summary', 'track'];
+const SCREENS = ['menu', 'details', 'payment', 'summary', 'track', 'login', 'signup', 'account'];
+const STEP_ORDER = ['menu', 'details', 'payment', 'summary'];
 
-function showScreen(name) {
+export function showScreen(name) {
   set({ step: name });
   for (const id of SCREENS) {
     const el = document.getElementById(`screen-${id}`);
     if (el) el.classList.toggle('active', id === name);
   }
+  const { unlockedSteps } = getState();
+  const cur = STEP_ORDER.indexOf(name);
   document.querySelectorAll('#steps .step').forEach((s) => {
     const k = s.dataset.step;
-    const stepOrder = ['menu', 'details', 'payment', 'summary'];
-    const idx = stepOrder.indexOf(k);
-    const cur = stepOrder.indexOf(name);
+    const idx = STEP_ORDER.indexOf(k);
+    const unlocked = unlockedSteps.includes(k);
     s.removeAttribute('aria-current');
     s.classList.remove('done');
-    if (idx < cur && cur !== -1) s.classList.add('done');
+    s.disabled = !unlocked;
+    if (unlocked && idx < cur && cur !== -1) s.classList.add('done');
     if (k === name) s.setAttribute('aria-current', 'step');
   });
   const cartNext = document.getElementById('cartNext');
-  if (cartNext) cartNext.style.display = name === 'summary' ? 'none' : '';
+  if (cartNext) cartNext.style.display = (name === 'summary' || !STEP_ORDER.includes(name)) ? 'none' : '';
   window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function unlockStep(name) {
+  const s = getState();
+  if (!s.unlockedSteps.includes(name)) {
+    update(st => { st.unlockedSteps = [...st.unlockedSteps, name]; });
+  }
 }
 
 function bindSteps() {
   document.querySelectorAll('#steps .step').forEach((s) => {
     s.onclick = () => {
       const target = s.dataset.step;
-      // Only allow jumping back; forward requires Next
-      const order = ['menu', 'details', 'payment', 'summary'];
-      const cur = order.indexOf(getState().step);
-      const want = order.indexOf(target);
-      if (want <= cur && want !== -1) showScreen(target);
+      if (!getState().unlockedSteps.includes(target)) return;
+      showScreen(target);
     };
   });
 }
@@ -62,18 +70,37 @@ async function handleNext() {
     if (shortfall > 0) {
       return toast(`Minimum order is ${pence(effectiveMinOrderPence())} — add ${pence(shortfall)} more`, 'bad');
     }
+    unlockStep('details');
     showScreen('details');
     return;
   }
   if (s.step === 'details') {
     const err = validateDetails();
     if (err) return toast(err, 'bad');
+    // If customer chose to create an account and isn't logged in, go to signup first
+    if (s.customer.accountMode === 'account' && !s.user) {
+      const suEmail = document.getElementById('suEmail');
+      if (suEmail) suEmail.value = s.customer.email || '';
+      const suName = document.getElementById('suName');
+      if (suName) suName.value = s.customer.name || '';
+      const suPhone = document.getElementById('suPhone');
+      if (suPhone) suPhone.value = s.customer.phone || '';
+      setPostSignupCallback(() => {
+        unlockStep('payment');
+        renderPayment();
+        showScreen('payment');
+      });
+      showScreen('signup');
+      return;
+    }
+    unlockStep('payment');
     renderPayment();
     showScreen('payment');
     return;
   }
   if (s.step === 'payment') {
     if (!s.customer.paymentMethod) return toast('Pick a payment method', 'bad');
+    unlockStep('summary');
     renderSummary();
     showScreen('summary');
     return;
@@ -90,6 +117,7 @@ async function placeOrder() {
       serviceType: s.customer.serviceType,
       customerName: s.customer.name.trim(),
       phone: s.customer.phone.trim(),
+      customerEmail: s.customer.email || null,
       slotTime: s.customer.slotTime,
       notes: s.customer.notes || null,
       allergyNotes: s.customer.allergyNotes || null,
@@ -112,7 +140,6 @@ async function placeOrder() {
       window.location.href = res.checkoutUrl;
       return;
     }
-    // Cash flow: straight to tracking page
     window.location.href = `/order/${encodeURIComponent(res.reference)}`;
   } catch (err) {
     toast(err.detail?.error || err.message || 'Could not place order', 'bad');
@@ -124,11 +151,15 @@ async function placeOrder() {
 async function loadMenu() {
   const list = document.getElementById('menuList');
   renderMenuSkeletons(list);
-  const data = await api.menu();
+  const data = await api.menu(); // throws → caller shows toast
   set({ menu: data });
-  renderShopStatus(data.open);
-  renderMenu();
-  applyBranding(data.config?.branding);
+  try {
+    renderShopStatus(data.open);
+    renderMenu();
+    applyBranding(data.config?.branding);
+  } catch (e) {
+    console.error('[menu render]', e);
+  }
 }
 
 function applyBranding(b) {
@@ -210,9 +241,22 @@ async function init() {
   bindCartButtons();
   bindDetails();
   subscribe(refreshDynamicUI);
+  showScreen('menu'); // initialises step button disabled states
+
+  // Only check session if user was previously logged in (avoids 401 noise for guests)
+  if (localStorage.getItem('wdUser')) {
+    try {
+      const user = await api.me();
+      set({ user });
+    } catch {
+      localStorage.removeItem('wdUser'); // session expired or invalid
+    }
+  }
+
+  initAuthUI(showScreen);
+  prefillDetailsFromUser();
 
   if (window.location.pathname.startsWith('/order/')) {
-    // Tracking page also needs menu (for branding); fail silently
     try { await loadMenu(); } catch {}
     initTrackingIfNeeded();
     return;
@@ -225,16 +269,13 @@ async function init() {
     console.error(err);
   }
 
-  // Refresh shop status every 30s
   setInterval(async () => {
     try {
       const r = await api.status();
       if (r.open !== getState().menu?.open) {
         set({ menu: { ...getState().menu, open: r.open } });
-        document.getElementById('closedBanner').hidden = r.open;
-        document.getElementById('shopPill').classList.toggle('open', r.open);
-        document.getElementById('shopPill').classList.toggle('closed', !r.open);
-        document.getElementById('shopPill').querySelector('.label').textContent = r.open ? 'Open now' : 'Closed';
+        const banner = document.getElementById('closedBanner');
+        if (banner) banner.hidden = r.open;
       }
     } catch {}
   }, 30000);

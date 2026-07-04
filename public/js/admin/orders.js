@@ -59,6 +59,7 @@ function renderOrderCard(o, isNew) {
     </div>
     <div class="order-meta">
       <strong>${escape(o.customer_name)}</strong> · ${escape(o.phone)}
+      ${o.user_email ? ` · <span style="color:var(--blue);font-size:13px">${escape(o.user_email)}</span>` : ''}
       ${address ? '<br>' + escape(address) : ''}
     </div>
     <div class="order-items">${items}</div>

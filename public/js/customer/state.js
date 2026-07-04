@@ -3,13 +3,16 @@ const subs = new Set();
 const state = {
   menu: null,           // { categories, extras, config, open }
   cart: [],             // [{ uid, itemId, name, basePrice, qty, extras: [{id,name,price}], sauce, milk, sugars, loadedChoices, note }]
-  step: 'menu',         // menu | details | payment | summary | track
+  step: 'menu',         // menu | details | payment | summary | track | login | signup | account
+  unlockedSteps: ['menu'], // steps the user has explicitly reached via Next
+  user: null,           // null = guest, or { id, email, name, phone }
   customer: {
-    name: '', phone: '', serviceType: 'collection',
+    name: '', phone: '', email: '', serviceType: 'collection',
     slotMode: 'asap', slotTime: 'ASAP',
     notes: '', allergyNotes: '',
     address: null,
-    paymentMethod: 'card'
+    paymentMethod: 'card',
+    accountMode: 'guest' // 'guest' | 'account'
   },
   postcode: { value: '', valid: false, withinDeliveryZone: false, distanceMiles: null, addresses: [] }
 };

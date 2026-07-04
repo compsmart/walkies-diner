@@ -22,3 +22,27 @@ export function requireAdmin(req, res, next) {
   if (req.session?.adminId) return next();
   return res.status(401).json({ error: 'unauthorised' });
 }
+
+// --- Customer auth ---
+
+export async function registerUser(email, password, name, phone) {
+  const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(email.toLowerCase());
+  if (existing) throw Object.assign(new Error('email_taken'), { status: 409 });
+  const hash = await bcrypt.hash(password, 12);
+  const r = db.prepare('INSERT INTO users (email, password_hash, name, phone) VALUES (?, ?, ?, ?)').run(
+    email.toLowerCase(), hash, name || null, phone || null
+  );
+  return db.prepare('SELECT id, email, name, phone FROM users WHERE id = ?').get(r.lastInsertRowid);
+}
+
+export async function verifyUserLogin(email, password) {
+  const row = db.prepare('SELECT id, email, password_hash, name, phone FROM users WHERE email = ?').get(email.toLowerCase());
+  if (!row) return null;
+  const ok = await bcrypt.compare(password, row.password_hash);
+  return ok ? { id: row.id, email: row.email, name: row.name, phone: row.phone } : null;
+}
+
+export function requireUser(req, res, next) {
+  if (req.session?.userId) return next();
+  return res.status(401).json({ error: 'unauthorised' });
+}

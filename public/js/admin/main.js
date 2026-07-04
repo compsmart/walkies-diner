@@ -4,8 +4,9 @@ import { initOrders, initHistory } from './orders.js';
 import { initMenu } from './menu.js';
 import { initConfig } from './config.js';
 import { initPayments } from './payments.js';
+import { initUsers } from './users.js';
 
-const TABS = ['orders', 'history', 'menu', 'config', 'payments'];
+const TABS = ['orders', 'history', 'menu', 'config', 'payments', 'users'];
 
 function showScreen(name) {
   document.querySelectorAll('#app > section.screen').forEach((s) => s.classList.toggle('active', s.id === `screen-${name}`));
@@ -84,6 +85,7 @@ function activateTab(name) {
   if (name === 'menu') initMenu();
   if (name === 'config') initConfig();
   if (name === 'payments') initPayments();
+  if (name === 'users') initUsers();
 }
 
 function enterDashboard() {

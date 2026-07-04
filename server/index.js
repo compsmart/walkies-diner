@@ -11,6 +11,7 @@ import orderRoutes from './routes/orders.js';
 import stripeRoutes, { rawWebhookHandler } from './routes/stripe.js';
 import postcodeRoutes from './routes/postcode.js';
 import adminRoutes from './routes/admin.js';
+import customerAuthRoutes from './routes/customerAuth.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.resolve(__dirname, '..', 'public');
@@ -44,13 +45,14 @@ app.use('/api/orders', orderRoutes);
 app.use('/api/stripe', stripeRoutes);
 app.use('/api/postcode', postcodeRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/auth', customerAuthRoutes);
 
 // Static assets — no cache in dev so frontend changes pick up immediately
 const staticMaxAge = process.env.NODE_ENV === 'production' ? '1h' : 0;
 app.use(express.static(PUBLIC_DIR, { index: false, maxAge: staticMaxAge }));
 
-// Customer page (and order tracking page)
-app.get(['/', '/order/:reference'], (_req, res) => {
+// Customer page (order tracking + password reset handled by SPA)
+app.get(['/', '/order/:reference', '/reset-password/:token'], (_req, res) => {
   res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
 });
 

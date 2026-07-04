@@ -181,6 +181,13 @@
 .extra-row { display: grid; grid-template-columns: 1fr 100px 130px auto; gap: 6px; align-items: center; }
 .add-row { display: grid; grid-template-columns: 1fr 100px 130px auto; gap: 6px; align-items: center; margin-top: 8px; padding-top: 10px; border-top: 1.5px solid var(--line); }
 
+.csv-toolbar { display: flex; align-items: center; gap: 12px; padding: 0 0 16px; flex-wrap: wrap; }
+.csv-toolbar-group { display: flex; gap: 8px; }
+.csv-import-label { cursor: pointer; }
+.csv-result { font-size: 13px; padding: 6px 12px; border-radius: var(--radius); }
+.csv-result-ok  { background: #d4edda; color: #155724; }
+.csv-result-err { background: #f8d7da; color: #721c24; }
+
 /* Config */
 .config-form {
   display: grid;
@@ -199,6 +206,35 @@
 .toggle-row input[type=checkbox] { width: auto; }
 .hour-row { display: grid; grid-template-columns: 60px 1fr 1fr auto; gap: 6px; align-items: center; }
 .hour-row label { font-weight: 700; color: var(--navy); }
+
+/* Users table */
+.users-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  background: var(--card);
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.users-table th {
+  background: var(--paper);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  padding: 10px 12px;
+  text-align: left;
+  border-bottom: 1.5px solid var(--line);
+}
+.users-table td {
+  padding: 12px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+}
+.users-table tr:last-child td { border-bottom: none; }
+.user-row:hover td { background: var(--paper); }
 
 @media (min-width: 720px) {
   .orders-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
